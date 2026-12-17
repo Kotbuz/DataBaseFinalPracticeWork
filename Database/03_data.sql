@@ -1,301 +1,150 @@
--- Остатки уже учтены
+-- pgAdmin: заменить путь P:/Practice/DataBaseFinalPracticeWork/Database/Import/ во всех COPY
 BEGIN;
 SET LOCAL search_path = public;
--- Защита от повторной загрузки
+SET LOCAL datestyle = 'ISO, DMY';
+
+-- Только пустая база
 DO $$
 BEGIN
-    IF current_database() <> 'chudo_obuv' OR EXISTS (SELECT FROM roles) THEN
-        RAISE EXCEPTION 'Нужна пустая схема в chudo_obuv';
+    IF current_database() <> 'chudo_obuv'
+       OR EXISTS (SELECT FROM roles)
+       OR EXISTS (SELECT FROM categories)
+       OR EXISTS (SELECT FROM manufacturers)
+       OR EXISTS (SELECT FROM sizes) THEN
+        RAISE EXCEPTION 'Импорт отменён. Нужна пустая схема в chudo_obuv после 02_schema.sql.';
     END IF;
 END $$;
 
-INSERT INTO roles (id, name) OVERRIDING SYSTEM VALUE VALUES
-    (1, 'Администратор'),
-    (2, 'Менеджер'),
-    (3, 'Авторизованный пользователь');
+-- Столбцы в порядке CSV
+CREATE TEMP TABLE csv_users (
+    row_no integer GENERATED ALWAYS AS IDENTITY,
+    last_name text, first_name text, patronymic text, login text, role_name text
+) ON COMMIT DROP;
 
-ALTER TABLE roles ALTER COLUMN id RESTART WITH 4;
+CREATE TEMP TABLE csv_products (
+    row_no integer GENERATED ALWAYS AS IDENTITY,
+    category text, subcategory text, image_file text, product_name text,
+    manufacturer text, description text, composition text, price numeric
+) ON COMMIT DROP;
 
-INSERT INTO users (id, role_id, login, last_name, first_name, patronymic) OVERRIDING SYSTEM VALUE VALUES
-    (1, 1, 'isivanov', 'Иванов', 'Иван', 'Сергеевич'),
-    (2, 2, 'papetrov', 'Петров', 'Пётр', 'Алексеевич'),
-    (3, 3, 'asidorova', 'Сидорова', 'Анна', 'Дмитриевна'),
-    (4, 2, 'ekuznetsova', 'Кузнецова', 'Екатерина', 'Андреевна'),
-    (5, 3, 'dsmirnov', 'Смирнов', 'Дмитрий', 'Владимирович'),
-    (6, 1, 'apopov', 'Попов', 'Алексей', 'Николаевич'),
-    (7, 3, 'ovasileva', 'Васильева', 'Ольга', 'Игоревна'),
-    (8, 2, 'psokolov', 'Соколов', 'Павел', 'Викторович'),
-    (9, 3, 'tmikhailova', 'Михайлова', 'Татьяна', 'Юрьевна'),
-    (10, 2, 'nnovikova', 'Новикова', 'Наталья', 'Сергеевна'),
-    (11, 1, 'afedorov', 'Фёдоров', 'Андрей', 'Максимович'),
-    (12, 3, 'smorozov', 'Морозов', 'Сергей', 'Павлович'),
-    (13, 2, 'jvolkova', 'Волкова', 'Юлия', 'Александровна'),
-    (14, 3, 'aalekseev', 'Алексеев', 'Артём', 'Евгеньевич'),
-    (15, 3, 'ilebedeva', 'Лебедева', 'Ирина', 'Владимировна'),
-    (16, 2, 'negorov', 'Егоров', 'Никита', 'Денисович'),
-    (17, 3, 'epavlova', 'Павлова', 'Елена', 'Петровна'),
-    (18, 1, 'rkozlov', 'Козлов', 'Роман', 'Олегович'),
-    (19, 2, 'vstepanova', 'Степанова', 'Виктория', 'Романовна'),
-    (20, 3, 'vnikolaev', 'Николаев', 'Владимир', 'Иванович');
+CREATE TEMP TABLE csv_stock (
+    row_no integer GENERATED ALWAYS AS IDENTITY,
+    product_name text, manufacturer text, size_value numeric, available integer
+) ON COMMIT DROP;
 
-ALTER TABLE users ALTER COLUMN id RESTART WITH 21;
+CREATE TEMP TABLE csv_orders (
+    order_id integer NOT NULL, order_date date, customer text, category text,
+    product_name text, manufacturer text, size_value numeric, quantity integer, unit_price numeric
+) ON COMMIT DROP;
 
-INSERT INTO categories (id, name) OVERRIDING SYSTEM VALUE VALUES
-    (1, 'Детская обувь'),
-    (2, 'Женская обувь'),
-    (3, 'Мужская обувь');
+-- Загрузка файлов
+COPY csv_users (last_name, first_name, patronymic, login, role_name)
+FROM 'P:/Practice/DataBaseFinalPracticeWork/Database/Import/Users_import.csv'
+WITH (FORMAT CSV, HEADER TRUE, DELIMITER ';', ENCODING 'UTF8');
 
-ALTER TABLE categories ALTER COLUMN id RESTART WITH 4;
+COPY csv_products (category, subcategory, image_file, product_name, manufacturer, description, composition, price)
+FROM 'P:/Practice/DataBaseFinalPracticeWork/Database/Import/Products_import.csv'
+WITH (FORMAT CSV, HEADER TRUE, DELIMITER ';', ENCODING 'UTF8');
 
-INSERT INTO subcategories (id, category_id, name) OVERRIDING SYSTEM VALUE VALUES
-    (1, 1, 'Кроссовки'),
-    (2, 1, 'Сапоги'),
-    (3, 1, 'Босоножки'),
-    (4, 1, 'Туфли'),
-    (5, 2, 'Сапоги'),
-    (6, 2, 'Босоножки'),
-    (7, 2, 'Туфли'),
-    (8, 2, 'Кроссовки'),
-    (9, 3, 'Кроссовки'),
-    (10, 3, 'Туфли'),
-    (11, 3, 'Ботинки');
+COPY sizes (size_value)
+FROM 'P:/Practice/DataBaseFinalPracticeWork/Database/Import/Sizes_import.csv'
+WITH (FORMAT CSV, HEADER TRUE, DELIMITER ';', ENCODING 'UTF8');
 
-ALTER TABLE subcategories ALTER COLUMN id RESTART WITH 12;
+COPY csv_stock (product_name, manufacturer, size_value, available)
+FROM 'P:/Practice/DataBaseFinalPracticeWork/Database/Import/Stock_Items_import.csv'
+WITH (FORMAT CSV, HEADER TRUE, DELIMITER ';', ENCODING 'UTF8');
 
-INSERT INTO manufacturers (id, name) OVERRIDING SYSTEM VALUE VALUES
-    (1, 'Малыш-Спорт'),
-    (2, 'Топ-Топ'),
-    (3, 'Лапушка'),
-    (4, 'Тёплые ножки'),
-    (5, 'Северята'),
-    (6, 'Весна'),
-    (7, 'Здоровый шаг'),
-    (8, 'Карапуз'),
-    (9, 'Маленький франт'),
-    (10, 'Барбари'),
-    (11, 'Твой комфорт'),
-    (12, 'Стиль и комфорт'),
-    (13, 'Кожевенные традиции'),
-    (14, 'Модный силуэт'),
-    (15, 'Азимут'),
-    (16, 'Берестов');
+COPY csv_orders (order_id, order_date, customer, category, product_name, manufacturer, size_value, quantity, unit_price)
+FROM 'P:/Practice/DataBaseFinalPracticeWork/Database/Import/Orders_import.csv'
+WITH (FORMAT CSV, HEADER TRUE, DELIMITER ';', ENCODING 'UTF8');
 
-ALTER TABLE manufacturers ALTER COLUMN id RESTART WITH 17;
+-- Лишние пробелы из Excel
+UPDATE csv_products
+SET product_name = trim(replace(product_name, chr(160), ' ')),
+    description = trim(regexp_replace(replace(description, chr(160), ' '), '\s+', ' ', 'g')),
+    composition = trim(regexp_replace(replace(composition, chr(160), ' '), '\s+', ' ', 'g'));
 
-INSERT INTO products (id, subcategory_id, manufacturer_id, name, image_file, description, composition, price) OVERRIDING SYSTEM VALUE VALUES
-    (1, 1, 1, 'Кроссовки детские «Звёздочка» экокожа', 'IMG_KS_195217.png', 'Кроссовки детские «Звёздочка» экокожа. Производитель: ООО «Малыш-Спорт», г. Смоленск', 'Верх — экокожа (полиуретан на хлопковой основе), подкладка — хлопок 100%, подошва — ПВХ', 2190),
-    (2, 1, 2, 'Кроссовки детские «Гонщик» экокожа', 'IMG_KS_195213.png', 'Кроссовки детские «Гонщик» экокожа. Производитель: Фабрика «Топ-Топ», г. Киров', 'Верх — экокожа (микрофибра), подкладка — текстиль сетчатый (полиэстер), подошва — термопластичная резина (ТЭП)', 2490),
-    (3, 1, 3, 'Кроссовки детские «Радуга» экокожа перфорированная', 'IMG_KS_195222.png', 'Кроссовки детские «Радуга» экокожа перфорированная. Производитель: ИП Смирнова Л.В. (бренд «Лапушка»), г. Вологда', 'Верх — экокожа перфорированная, вставки — нейлон, стелька — ортопедическая с латексной подушкой, подошва — ЭВА', 1990),
-    (4, 2, 4, 'Сапожки детские «Снежинка» зимние на меху', 'IMG_KB_185501.png', 'Сапожки детские «Снежинка» зимние на меху. Производитель: ООО «Тёплые ножки», г. Новосибирск', 'Верх — экокожа морозостойкая, утеплитель — искусственный мех (акрил 70%, полиэстер 30%), подкладка — флис, подошва — термоэластопласт (ТЭП)', 3490),
-    (5, 2, 5, 'Сапожки детские «Медвежонок» демисезонные непромокаемые', 'IMG_KB_164816.png', 'Сапожки детские «Медвежонок» демисезонные непромокаемые. Производитель: Компания «Северята», г. Архангельск', 'Верх — плащёвая ткань с водоотталкивающей пропиткой (полиэстер 100%), отделка — экокожа, подкладка — микрофибра, мембрана — AirTex, подошва — резина', 3190),
-    (6, 2, 6, 'Сапожки детские «Принцесса» кожаные', 'IMG_KB_164811.png', 'Сапожки детские «Принцесса» кожаные. Производитель: Мастерская «Весна», г. Тула', 'Верх — натуральная кожа (КРС), подкладка — шерсть натуральная (70%), байка (30%), стелька — войлочная, подошва — полиуретан', 4290),
-    (7, 3, 7, 'Сандалии детские «Пчёлка» ортопедические летние', 'IMG_KSd_195207.png', 'Сандалии детские «Пчёлка» ортопедические летние. Производитель: ООО «Здоровый шаг», г. Воронеж', 'Верх — нубук натуральный, подкладка — кожа растительного дубления, стелька — анатомическая с супинатором (латекс + пробка), подошва — каучук', 2790),
-    (8, 3, 8, 'Сандалии детские «Морячок» текстильные с фиксатором', 'IMG_KSd_185508.png', 'Сандалии детские «Морячок» текстильные с фиксатором. Производитель: ИП Кузнецов А.Д. (бренд «Карапуз»), г. Краснодар', 'Верх — джинсовая ткань (хлопок 100%), окантовка — искусственная кожа, подкладка — хлопок, подошва — ЭВА лёгкая', 1690),
-    (9, 4, 9, 'Туфли детские «Бантик» лаковые праздничные', 'IMG_KSho_185512.png', 'Туфли детские «Бантик» лаковые праздничные. Производитель: Дом обуви «Маленький франт», г. Москва', 'Верх — искусственная лаковая кожа (ПВХ), носок усиленный — термопластичный полиуретан, подкладка — кожа искусственная дышащая, стелька — анатомическая с амортизацией, подошва — полиуретан', 2390),
-    (10, 5, 10, 'Сапоги зимние натуральная кожа', 'IMG_WB_170905.png', 'Сапоги женские зимние, нескользящая, устойчивая подошва, натуральный мех. Производитель: Дом обуви «Барбари», г. Новороссийск', 'Верх — натуральная кожа, подкладка — евромех, натуральный мех, текстильный утеплитель, подошва — резина', 25000),
-    (11, 5, 10, 'Сапоги осенние натуральная кожа', 'IMG_WB_170859.png', 'Сапоги женские демисезонные из высококачественной натуральной кожи. Производитель: Дом обуви «Барбари», г. Новороссийск', 'Верх — натуральная кожа, подкладка — текстильный утеплитель, стелька — текстиль, подошва — ТПР', 15000),
-    (12, 5, 11, 'Сапоги трубы демисезонные замшевые', 'IMG_WB_170906.png', 'Сапоги женские демисезонные замшевые. Производитель: ОАО «Твой комфорт», г. Ярославль', 'Верх — натуральная замша, утепленные, тракторная подошва, стелька — байка, подошва — резина', 17000),
-    (13, 6, 12, 'Босоножки «Песчаный берег» коричневые', 'IMG_WSd_174332.png', 'Коричневая кожаная модель с открытым носком, боковой пряжкой и закрытым каблуком. Производитель: ИП «Стиль и комфорт», г. Санкт-Петербург', 'Верх — 100% козья кожа, подкладка — 100% кожа; подошва: 100% кожа', 7500),
-    (14, 6, 13, 'Женские босоножки «Черный кофе» со скульптурным каблуком', 'IMG_WSd_185156.png', 'Открытый носок и ремешок со сборной пряжкой, низкий каблук и резиновая подошва гарантируют комфорт. Производитель: ЗАО «Кожевенные традиции», г. Вятка', 'Верх — кожа собственного производств, подкладка — кожа; подошва: резина', 5600),
-    (15, 6, 14, 'Босоножки женские «Летний бриз»', 'IMG_WSd_185551.png', 'Босоножки женские кожаные белые, регулируемый ремешок, закрытый каблук и кожаная подошва. Производитель: ООО «Модный силуэт», г. Кострома', 'Верх — натуральная кожа, подкладка — натуральная кожа, подошва — кожа', 7130),
-    (16, 7, 14, 'Демисезонные туфли натуральная кожа', 'IMG_WSho_174409.png', 'Комфортные лаконичные лодочки, классический дизайна с современными акцентами. Производитель: ООО «Модный силуэт», г. Кострома', 'Верх — натуральная овечья кожа, подкладка и стелька — натуральная овечья кожа, подошва — резина', 12340),
-    (17, 7, 13, 'Туфли женские натуральная кожа с металлическими вставками', 'IMG_WSho_185202.png', 'Стильные туфли для весеннего и летнего сезона. Производитель: ЗАО «Кожевенные традиции», г. Вятка', 'Верх — натуральная телячьей кожа, металлическая пряжка, подкладка и стелька— натуральная овечья кожа, подошва — резина', 7757),
-    (18, 7, 12, 'Туфли классические лодочки натуральная кожа', 'IMG_WSho_185545.png', 'Модель из натуральной кожи, классический острый носок и изящная шпилька. Производитель: ИП «Стиль и комфорт», г. Санкт-Петербург', 'Верх — натуральная кожа, подкладка и стелька — натуральная кожа, подошва — тунит', 7550),
-    (19, 8, 2, 'Кроссовки белые с оранжевым и красным', 'IMG_WS_174110.png', 'Многослойный верх из кожи и текстиля. Производитель: Фабрика «Топ-Топ», г. Киров', 'Верх — 70% кожа, 30% текстиль, подкладка — текстиль, подошва — резина', 9450),
-    (20, 8, 2, 'Кроссовки летние кожаные', 'IMG_WS_185528.png', 'Уверенность на каждом шагу. Материал обеспечивает долговечность и комфорт при носке. Производитель: Фабрика «Топ-Топ», г. Киров', 'Верх — 87% кожа, 11% текстиль, 2% синтетика; подкладка: 100% текстиль; подошва: резина, пластик', 8565),
-    (21, 8, 12, 'Кроссовки кожаные', 'IMG_WS_185535.png', 'Кроссовки женские из натуральной кожи. Производитель: ИП «Стиль и комфорт», г. Санкт-Петербург', 'Верх — натуральная кожа, подкладка — кожа, подошва — полиуретан', 8765),
-    (22, 8, 12, 'Кроссовки «Стиль и комфорт»', 'IMG_WS_185538.png', 'Кроссовки женские из натуральной кожи и синтетических материалов, сетчатые вставки. Производитель: ИП «Стиль и комфорт», г. Санкт-Петербург', 'Верх — 70% кожа, 20% полиамид, 10% полиуретан; подкладка — текстиль, подошва — ТПУ', 7795),
-    (23, 9, 15, 'Кроссовки для бега «Драйв»', 'IMG_MS_185531.png', 'Сочетание стиля, комфорта и современных технологий. Производитель: Фабрика «Азимут», г. Санкт-Петербург', 'Верх — сетка, подкладка — текстиль, подошва — резина', 6550),
-    (24, 9, 15, 'Кроссовки «Азимут Бег»', 'IMG_MS_185532.png', 'Универсальный выбор для повседневного использования. Производитель: Фабрика «Азимут», г. Санкт-Петербург', 'Верх — 6% кожа, 29% текстиль, 15% полимерные материалы; подкладка — 100% текстиль; подошва — полимерные материалы, резина', 7890),
-    (25, 9, 2, 'Кроссовки', 'IMG_MS_185533.png', 'Кроссовки для мужчин, идеальное сочетание стиля и комфорта. Производитель: Фабрика «Топ-Топ», г. Киров', 'Верх — 56% кожа, 29% текстиль, 15% полимерные материалы; подкладка — 100% текстиль; подошва — полимерные материалы, резина', 9567),
-    (26, 10, 10, 'Черные туфли в классическом стиле — база для деловых образов', 'IMG_MSho_190514.png', 'Модель выполнена из натуральной кожи, на резиновой подошве. Производитель: Дом обуви «Барбари», г. Новороссийск', 'Верх — натуральная кожа, подкладка — текстиль, стелька — натуральная кожа, подошва — резина', 24569),
-    (27, 10, 16, 'Туфли мужские светлые классика демисезонные', 'IMG_MSho_190518.png', 'Туфли на низком каблуке кожаные', 'Верх — натуральная кожа, подкладка — текстиль, стелька — натуральная кожа, подошва — ТЭП', 10155),
-    (28, 10, 16, 'Туфли из натуральной кожи', 'IMG_MSho_191612.png', 'Модель выполнена из натуральной кожи, на резиновой подошве, поддеживает классический и деловой стиль образов. Производитель: Дом обуви «Берестов», г. Москва', 'Верх — натуральная кожа, подкладка — натуральная кожа, стелька — натуральная кожа, подошва — резина', 25625),
-    (29, 11, 10, 'Ботинки мужские демисезонные', 'IMG_MB_174349.png', 'Ботинки из натуральной кожи темно-коричневого и черного цвета на шнурках. Производитель: Дом обуви «Берестов», г. Москва', 'Верх — натуральная кожа, подкладка — текстиль, подошва — искусственный материал', 21500),
-    (30, 11, 13, 'Ботинки черные из натуральной кожи', 'IMG_MB_191200.png', 'Ботинки представляют баланс традиций и современности. Выполнены из натуральной кожи насыщенного черного цвета. Производитель: ЗАО «Кожевенные традиции», г. Вятка', 'Верх — натуральная кожа, подкладка — ворсин, стелька — ворсин, подошва — тунит', 14567),
-    (31, 11, 10, 'Ботинки зимние классические', 'IMG_MB_191205.png', 'Выбор на каждый день — натуральная кожа, натуральный мех. Производитель: Дом обуви «Барбари», г. Новороссийск', 'Верх — натуральная кожа, подкладка — натуральный мех, стелька — натуральный мех, подошва — ТЭП', 15670);
+-- В двух файлах название сокращено
+UPDATE csv_stock
+SET product_name = 'Черные туфли в классическом стиле — база для деловых образов'
+WHERE manufacturer = 'Барбари' AND product_name = 'Черные туфли в классическом стиле';
 
-ALTER TABLE products ALTER COLUMN id RESTART WITH 32;
+UPDATE csv_orders
+SET product_name = 'Черные туфли в классическом стиле — база для деловых образов'
+WHERE manufacturer = 'Барбари' AND product_name = 'Черные туфли в классическом стиле';
 
-INSERT INTO sizes (id, size_value) OVERRIDING SYSTEM VALUE VALUES
-    (1, 18),
-    (2, 19),
-    (3, 20),
-    (4, 21),
-    (5, 22),
-    (6, 23),
-    (7, 24),
-    (8, 25),
-    (9, 26),
-    (10, 27),
-    (11, 28),
-    (12, 29),
-    (13, 30),
-    (14, 31),
-    (15, 32),
-    (16, 33),
-    (17, 34),
-    (18, 35),
-    (19, 36),
-    (20, 36.5),
-    (21, 37),
-    (22, 37.5),
-    (23, 38),
-    (24, 38.5),
-    (25, 39),
-    (26, 39.5),
-    (27, 40),
-    (28, 40.5),
-    (29, 41),
-    (30, 41.5),
-    (31, 42),
-    (32, 42.5),
-    (33, 43),
-    (34, 44),
-    (35, 45);
+-- Справочники в порядке первого появления
+INSERT INTO roles (name)
+SELECT role_name FROM csv_users
+GROUP BY role_name ORDER BY min(row_no);
 
-ALTER TABLE sizes ALTER COLUMN id RESTART WITH 36;
+INSERT INTO users (role_id, login, last_name, first_name, patronymic)
+SELECT r.id, u.login, u.last_name, u.first_name, u.patronymic
+FROM csv_users u
+JOIN roles r ON r.name = u.role_name
+ORDER BY u.row_no;
 
-INSERT INTO stock_items (id, product_id, size_id, available) OVERRIDING SYSTEM VALUE VALUES
-    (1, 1, 3, 20),
-    (2, 1, 4, 20),
-    (3, 1, 5, 20),
-    (4, 1, 6, 20),
-    (5, 1, 7, 20),
-    (6, 1, 8, 20),
-    (7, 2, 16, 2),
-    (8, 2, 17, 2),
-    (9, 3, 2, 30),
-    (10, 3, 3, 30),
-    (11, 4, 2, 15),
-    (12, 4, 3, 15),
-    (13, 5, 4, 5),
-    (14, 5, 5, 5),
-    (15, 5, 6, 5),
-    (16, 6, 1, 4),
-    (17, 6, 2, 4),
-    (18, 6, 3, 4),
-    (19, 7, 4, 4),
-    (20, 7, 5, 4),
-    (21, 7, 6, 4),
-    (22, 7, 7, 4),
-    (23, 8, 10, 7),
-    (24, 8, 11, 7),
-    (25, 8, 12, 7),
-    (26, 8, 13, 7),
-    (27, 9, 1, 7),
-    (28, 9, 2, 7),
-    (29, 9, 3, 7),
-    (30, 10, 19, 12),
-    (31, 10, 21, 12),
-    (32, 11, 25, 2),
-    (33, 11, 27, 2),
-    (34, 12, 21, 5),
-    (35, 12, 25, 5),
-    (36, 12, 27, 5),
-    (37, 13, 19, 10),
-    (38, 13, 21, 10),
-    (39, 13, 23, 10),
-    (40, 13, 25, 10),
-    (41, 13, 27, 10),
-    (42, 14, 18, 3),
-    (43, 15, 21, 23),
-    (44, 15, 25, 23),
-    (45, 15, 27, 23),
-    (46, 16, 19, 25),
-    (47, 16, 21, 25),
-    (48, 16, 23, 25),
-    (49, 17, 19, 4),
-    (50, 17, 23, 4),
-    (51, 17, 25, 4),
-    (52, 17, 27, 4),
-    (53, 18, 18, 9),
-    (54, 18, 23, 9),
-    (55, 19, 18, 2),
-    (56, 19, 19, 2),
-    (57, 20, 21, 5),
-    (58, 20, 22, 5),
-    (59, 20, 23, 5),
-    (60, 20, 24, 5),
-    (61, 21, 18, 16),
-    (62, 21, 19, 16),
-    (63, 21, 23, 16),
-    (64, 21, 25, 16),
-    (65, 22, 18, 3),
-    (66, 22, 23, 3),
-    (67, 23, 30, 18),
-    (68, 23, 31, 18),
-    (69, 23, 32, 18),
-    (70, 23, 33, 18),
-    (71, 24, 23, 50),
-    (72, 24, 24, 50),
-    (73, 24, 25, 50),
-    (74, 24, 26, 50),
-    (75, 24, 27, 50),
-    (76, 24, 29, 50),
-    (77, 25, 29, 3),
-    (78, 25, 31, 3),
-    (79, 25, 34, 3),
-    (80, 26, 27, 23),
-    (81, 26, 29, 23),
-    (82, 26, 33, 23),
-    (83, 27, 31, 15),
-    (84, 27, 33, 15),
-    (85, 27, 34, 15),
-    (86, 28, 34, 3),
-    (87, 29, 29, 1),
-    (88, 29, 31, 1),
-    (89, 30, 31, 20),
-    (90, 30, 33, 20),
-    (91, 31, 29, 30),
-    (92, 31, 31, 30);
+INSERT INTO categories (name)
+SELECT category FROM csv_products
+GROUP BY category ORDER BY min(row_no);
 
-ALTER TABLE stock_items ALTER COLUMN id RESTART WITH 93;
+INSERT INTO subcategories (category_id, name)
+SELECT c.id, p.subcategory
+FROM csv_products p
+JOIN categories c ON c.name = p.category
+GROUP BY c.id, p.subcategory ORDER BY min(p.row_no);
 
-INSERT INTO orders (id, customer_id, order_date) OVERRIDING SYSTEM VALUE VALUES
-    (1, 3, '2026-04-02'),
-    (2, 17, '2026-04-05'),
-    (3, 7, '2026-04-08'),
-    (4, 15, '2026-04-12'),
-    (5, 12, '2026-04-18'),
-    (6, 9, '2026-04-22'),
-    (7, 14, '2026-04-25'),
-    (8, 20, '2026-04-28'),
-    (9, 5, '2026-05-05'),
-    (10, 17, '2026-05-08');
+INSERT INTO manufacturers (name)
+SELECT manufacturer FROM csv_products
+GROUP BY manufacturer ORDER BY min(row_no);
 
-ALTER TABLE orders ALTER COLUMN id RESTART WITH 11;
+-- Модели
+INSERT INTO products (subcategory_id, manufacturer_id, name, image_file, description, composition, price)
+SELECT sc.id, m.id, p.product_name, p.image_file, p.description, p.composition, p.price
+FROM csv_products p
+JOIN categories c ON c.name = p.category
+JOIN subcategories sc ON sc.category_id = c.id AND sc.name = p.subcategory
+JOIN manufacturers m ON m.name = p.manufacturer
+ORDER BY p.row_no;
 
-INSERT INTO order_items (order_id, stock_item_id, quantity, unit_price) VALUES
-    (1, 1, 1, 2190),
-    (1, 20, 1, 2790),
-    (2, 30, 1, 25000),
-    (2, 39, 1, 7500),
-    (3, 34, 1, 17000),
-    (3, 57, 1, 8565),
-    (3, 65, 1, 7795),
-    (4, 50, 1, 7757),
-    (4, 48, 1, 12340),
-    (4, 44, 1, 7130),
-    (4, 62, 1, 8765),
-    (4, 32, 1, 15000),
-    (5, 77, 1, 9567),
-    (5, 87, 1, 21500),
-    (5, 73, 1, 7890),
-    (6, 80, 1, 24569),
-    (6, 89, 1, 14567),
-    (6, 91, 1, 15670),
-    (7, 16, 1, 4290),
-    (7, 2, 2, 2190),
-    (7, 24, 1, 1690),
-    (8, 86, 1, 25625),
-    (8, 75, 3, 7890),
-    (8, 70, 2, 6550),
-    (9, 7, 1, 2490),
-    (9, 14, 2, 3190),
-    (10, 53, 1, 7550),
-    (10, 43, 1, 7130),
-    (10, 46, 1, 12340),
-    (10, 61, 2, 8765);
+-- Готовые остатки без повторного списания
+INSERT INTO stock_items (product_id, size_id, available)
+SELECT p.id, s.id, st.available
+FROM csv_stock st
+JOIN manufacturers m ON m.name = st.manufacturer
+JOIN products p ON p.manufacturer_id = m.id AND p.name = st.product_name
+JOIN sizes s ON s.size_value = st.size_value
+ORDER BY st.row_no;
 
+-- Один заказ на номер из CSV
+INSERT INTO orders (id, customer_id, order_date) OVERRIDING SYSTEM VALUE
+SELECT o.order_id, u.id, o.order_date
+FROM (SELECT DISTINCT order_id, customer, order_date FROM csv_orders) o
+LEFT JOIN users u ON concat_ws(' ', u.last_name, u.first_name, u.patronymic) = o.customer;
+
+-- Цена на момент покупки
+INSERT INTO order_items (order_id, stock_item_id, quantity, unit_price)
+SELECT o.order_id, st.id, o.quantity, o.unit_price
+FROM csv_orders o
+JOIN manufacturers m ON m.name = o.manufacturer
+JOIN products p ON p.manufacturer_id = m.id AND p.name = o.product_name
+JOIN subcategories sc ON sc.id = p.subcategory_id
+JOIN categories c ON c.id = sc.category_id AND c.name = o.category
+JOIN sizes s ON s.size_value = o.size_value
+JOIN stock_items st ON st.product_id = p.id AND st.size_id = s.id;
+
+-- Проверка потерь при JOIN
+DO $$
+BEGIN
+    IF (SELECT count(*) FROM users) <> (SELECT count(*) FROM csv_users)
+       OR (SELECT count(*) FROM products) <> (SELECT count(*) FROM csv_products)
+       OR (SELECT count(*) FROM stock_items) <> (SELECT count(*) FROM csv_stock)
+       OR (SELECT count(*) FROM orders) <> (SELECT count(DISTINCT order_id) FROM csv_orders)
+       OR (SELECT count(*) FROM order_items) <> (SELECT count(*) FROM csv_orders) THEN
+        RAISE EXCEPTION 'Не все строки импортированы. Проверьте ФИО, модели, категории, производителей и размеры.';
+    END IF;
+END $$;
+
+-- Следующий номер заказа
+SELECT setval(pg_get_serial_sequence('orders', 'id'), max(id)) FROM orders;
 COMMIT;

@@ -4,6 +4,7 @@
 *.csproj text eol=lf
 *.md text eol=lf
 *.sql text eol=lf
+*.csv text eol=crlf
 *.json text eol=lf
 *.exe binary
 *.dll binary

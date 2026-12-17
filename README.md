@@ -7,7 +7,7 @@
 Понадобятся Windows x64, .NET Desktop Runtime 10 и доступ к PostgreSQL. Проект проверен на PostgreSQL 18. Для запуска готовой сборки Visual Studio не требуется.
 
 1. Скопируйте репозиторий на компьютер. Оставьте [папку Release](Release) целиком вместе с библиотеками и изображениями.
-2. При первой установке создайте базу и загрузите данные по [инструкции](Database/README.md). Для уже заполненной базы пропустите этот шаг.
+2. При первой установке создайте базу и загрузите данные по [инструкции](Database/README.md). В `03_data.sql` проверьте путь к папке `Database/Import` с пятью CSV. Для уже заполненной базы пропустите этот шаг.
 3. В папке `Release` скопируйте `appsettings.example.json` под именем `appsettings.json`. Если уже запускали приложение, файл мог создаться автоматически.
 4. В `appsettings.json` замените `ТВОЙ_ПАРОЛЬ` на пароль PostgreSQL. По умолчанию используются `localhost:5432`, база `chudo_obuv` и роль `postgres`.
 5. Запустите `Release\ChudoObuv.exe`. В исходном каталоге 31 модель обуви.
@@ -133,5 +133,5 @@ erDiagram
 
 - [ER-диаграмма для печати (PDF)](Database/ER-diagram.pdf)
 - [SQL-схема, ограничения и представления](Database/02_schema.sql)
-- [Данные из пяти таблиц Excel](Database/03_data.sql)
+- [Импорт через COPY](Database/03_data.sql) и [исходные CSV](Database/Import/)
 - [Проверка первоначального импорта](Database/04_check.sql)
