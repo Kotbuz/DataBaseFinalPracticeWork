@@ -1,0 +1,118 @@
+<Window x:Class="ChudoObuv.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:ChudoObuv.Views"
+        Title="Чудо Обувь — Каталог" Icon="Resources/Icons/app.ico"
+        Width="1040" Height="720" MinWidth="760" MinHeight="460"
+        UseLayoutRounding="True" Background="White"
+        FontFamily="Calibri" FontSize="16" Foreground="#173734" Language="ru-RU"
+        Loaded="RefreshCatalog" Closed="WindowClosed">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Resources/Styles/Catalog.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <views:ProductImageConverter x:Key="ProductImage"/>
+        </ResourceDictionary>
+    </Window.Resources>
+    <DockPanel Background="White">
+        <Border DockPanel.Dock="Top" Background="#D2F6E7" Padding="24,12">
+            <DockPanel>
+                <Image Source="Resources/Icons/logo.png" Width="60" Height="60" Margin="0,0,16,0"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel x:Name="Guest" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Label Content="_Логин" Target="{Binding ElementName=Login}"/>
+                        <TextBox x:Name="Login" Width="145" Padding="6,4" KeyDown="LoginKeyDown"/>
+                        <Button Content="Войти" Click="SignIn"/>
+                    </StackPanel>
+                    <StackPanel x:Name="Account" Orientation="Horizontal" Visibility="Collapsed">
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,10,0" MaxWidth="260">
+                            <TextBlock x:Name="FullName" TextAlignment="Right" FontWeight="Bold" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="Role" TextAlignment="Right"/>
+                        </StackPanel>
+                        <Button Content="Выйти" Click="SignOut"/>
+                    </StackPanel>
+                </StackPanel>
+                <Button DockPanel.Dock="Right" Content="Обновить" Click="RefreshCatalog"
+                        x:Name="RefreshButton" Margin="0,0,16,0"/>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Каталог обуви" FontSize="26" FontWeight="Bold"/>
+                    <TextBlock x:Name="CatalogStatus" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <!-- После входа -->
+        <Grid x:Name="Tools" DockPanel.Dock="Top" Visibility="Collapsed" Margin="24,12,24,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="155"/>
+                <ColumnDefinition Width="165"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <DockPanel>
+                <Label Content="_Поиск" Target="{Binding ElementName=Search}"/>
+                <TextBox x:Name="Search" Padding="5" TextChanged="FilterChanged" ToolTip="По названию и описанию"/>
+            </DockPanel>
+            <ComboBox Grid.Column="1" x:Name="Category" Margin="6,0" VerticalContentAlignment="Center" SelectionChanged="FilterChanged"/>
+            <ComboBox Grid.Column="2" x:Name="Sort" SelectedIndex="0" VerticalContentAlignment="Center" SelectionChanged="FilterChanged">
+                <ComboBoxItem>Без сортировки</ComboBoxItem>
+                <ComboBoxItem>Сначала дешевле</ComboBoxItem>
+                <ComboBoxItem>Сначала дороже</ComboBoxItem>
+            </ComboBox>
+            <Button Grid.Column="3" x:Name="Basket" Content="Корзина" Click="ShowCart"/>
+            <Button Grid.Column="4" x:Name="Orders" Content="Заказы" Click="ShowOrders" Visibility="Collapsed"/>
+        </Grid>
+        <TextBlock x:Name="NoMatches" DockPanel.Dock="Top" Visibility="Collapsed"
+                   Margin="24,24" TextAlignment="Center" TextWrapping="Wrap"
+                   Text="Товары не найдены. Измените запрос или выберите «Все категории»."/>
+        <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Padding="24,10">
+            <ItemsControl x:Name="Cards">
+                <!-- Карточка модели -->
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource ProductCard}" MouseLeftButtonUp="SelectProduct">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22*"/>
+                                    <ColumnDefinition Width="56*"/>
+                                    <ColumnDefinition Width="22*" MinWidth="168"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+
+                                <Image Grid.RowSpan="2" Height="140" Margin="0,0,14,0" Stretch="Uniform"
+                                       RenderOptions.BitmapScalingMode="HighQuality"
+                                       Source="{Binding ImageFile, Converter={StaticResource ProductImage}}"/>
+
+                                <TextBlock Grid.Column="1" Grid.ColumnSpan="2" TextAlignment="Center" TextWrapping="Wrap"
+                                           FontSize="21" FontWeight="Bold" Margin="0,0,110,8">
+                                    <Run Text="{Binding Manufacturer, Mode=OneWay}"/><Run Text="  |  "/><Run Text="{Binding Name, Mode=OneWay}"/>
+                                </TextBlock>
+
+                                <StackPanel Grid.Row="1" Grid.Column="1">
+                                    <TextBlock Text="{Binding Category}" FontSize="19" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Availability, StringFormat='Количество: {0}'}"
+                                               FontSize="17" Margin="0,3"/>
+                                    <TextBlock Text="{Binding Composition, StringFormat='Состав: {0}'}"
+                                               TextWrapping="Wrap" FontSize="15"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2" Grid.Row="1">
+                                    <TextBlock VerticalAlignment="Top" Margin="0,3,0,0"
+                                               TextAlignment="Center" FontSize="27" FontWeight="Bold"
+                                               Text="{Binding FinalPrice, StringFormat={}{0:N2} ₽}"/>
+                                    <Button Content="Выбрать размер" Margin="0,6,0,0" HorizontalAlignment="Center"
+                                            Visibility="{Binding ElementName=Tools, Path=Visibility}" Click="SelectProduct"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

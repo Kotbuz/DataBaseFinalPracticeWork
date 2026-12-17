@@ -1,0 +1,24 @@
+# Локальные настройки подключения
+appsettings.json
+appsettings.Local.json
+.env
+.env.*
+*.pfx
+*.key
+
+# Промежуточные файлы .NET и IDE
+[Bb]in/
+[Oo]bj/
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.pdb
+*.log
+*.tmp
+Thumbs.db
+Desktop.ini
+
+# Рабочие заметки
+/KIM-checklist.md
